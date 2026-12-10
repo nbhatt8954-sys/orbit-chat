@@ -1,0 +1,13 @@
+{
+  "name": "Orbit Anonymous Chat",
+  "short_name": "Orbit",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090d18",
+  "theme_color": "#090d18",
+  "description": "Anonymous random one-to-one text chat",
+  "icons": [
+    {"src":"/icons/orbit-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},
+    {"src":"/icons/orbit-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ]
+}

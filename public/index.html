@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090d18"><meta name="description" content="Meet someone new. Anonymous one-to-one text chat.">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icons/orbit.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/orbit-192.png">
+<title>Orbit — Anonymous Chat</title>
+<style>
+:root{color-scheme:dark;--bg:#090d18;--panel:#111a2b;--line:#26334b;--muted:#91a0ba;--accent:#8b7cff;--white:#f4f5ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#29305a 0,transparent 55%),var(--bg);color:var(--white);font:16px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh;display:grid;place-items:center;padding:16px}
+.app{width:min(100%,720px);height:min(850px,calc(100dvh - 32px));min-height:540px;background:#0e1524;border:1px solid var(--line);border-radius:24px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 90px #0008}
+header{padding:19px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}.brand{font-weight:800;font-size:21px;letter-spacing:.3px}.brand span{color:var(--accent)}.status{font-size:13px;color:var(--muted)}
+.intro{text-align:center;padding:19px 18px 12px}.intro h1{font-size:clamp(23px,5vw,30px);margin:0 0 7px}.intro p{margin:0;color:var(--muted);font-size:14px}
+#messages{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:10px}.empty{margin:auto;text-align:center;color:var(--muted);max-width:300px;line-height:1.6}.bubble{max-width:82%;padding:11px 14px;border-radius:17px;line-height:1.45;overflow-wrap:anywhere}.mine{align-self:flex-end;background:#6558d9}.theirs{align-self:flex-start;background:#1c2940}.system{align-self:center;color:var(--muted);font-size:13px;text-align:center;padding:5px}
+.composer{padding:14px;border-top:1px solid var(--line);display:flex;gap:9px}.composer input{min-width:0;flex:1;border:1px solid var(--line);background:#0a1120;color:white;border-radius:14px;padding:13px;font:inherit;outline:none}.composer input:focus{border-color:var(--accent)}
+button{border:0;border-radius:13px;padding:12px 17px;font:600 14px system-ui;cursor:pointer}.primary{background:var(--accent);color:white}.secondary{background:#26334b;color:white}.danger{background:#3a2531;color:#ffb9c8}
+.actions{display:flex;gap:9px;padding:0 14px 14px}.actions button{flex:1}.notice{padding:0 17px 14px;color:#8492aa;font-size:11px;line-height:1.45;text-align:center}
+@media(max-width:480px){body{padding:0}.app{height:100dvh;min-height:0;border:0;border-radius:0}.composer{padding-bottom:max(14px,env(safe-area-inset-bottom))}}
+</style></head>
+<body><main class="app">
+<header><div class="brand">◉ <span>ORBIT</span></div><div class="status" id="status">Connecting…</div></header>
+<section class="intro"><h1>A little conversation?</h1><p>Meet a random person. No account needed.</p></section>
+<div id="messages"><div class="empty" id="empty">Tap <b>Find a stranger</b> when you're ready.<br>Be kind. Keep personal details private.</div></div>
+<div class="composer"><input id="message" maxlength="1000" placeholder="Write a message…" autocomplete="off" disabled><button class="primary" id="send" disabled>Send</button></div>
+<div class="actions"><button class="primary" id="find" disabled>Find a stranger</button><button class="secondary" id="skip" disabled>Skip</button><button class="danger" id="stop" disabled>Stop</button></div>
+<div class="notice">18+ only. Do not share your phone number, address, passwords, or financial details. Chats are not stored by this demo. Use at your own risk; report/block and moderation features are not yet implemented.</div>
+</main>
+<script>
+const $=id=>document.getElementById(id), messages=$("messages");
+let socket, matched=false, typingTimer;
+function status(t){$("status").textContent=t}
+function line(t){const d=document.createElement("div");d.className="system";d.textContent=t;messages.appendChild(d);messages.scrollTop=messages.scrollHeight}
+function bubble(t,mine){const d=document.createElement("div");d.className="bubble "+(mine?"mine":"theirs");d.textContent=t;messages.appendChild(d);messages.scrollTop=messages.scrollHeight}
+function clearChat(){messages.innerHTML=""}
+function controls(){ $("message").disabled=!matched;$("send").disabled=!matched;$("skip").disabled=!matched;$("stop").disabled=!matched;$("find").disabled=!socket||socket.readyState!==1||matched; }
+function connect(){
+ const scheme=location.protocol==="https:"?"wss":"ws";
+ socket=new WebSocket(`${scheme}://${location.host}`);
+ socket.onopen=()=>{status("Online");$("find").disabled=false;};
+ socket.onclose=()=>{status("Disconnected — reconnecting…");matched=false;controls();setTimeout(connect,2500)};
+ socket.onerror=()=>status("Connection issue");
+ socket.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
+ if(m.type==="waiting"){status("Finding someone…");line("Looking for a stranger…")}
+ if(m.type==="matched"){matched=true;status("Connected to a stranger");clearChat();line("You're connected. Say hello!");controls()}
+ if(m.type==="partner-left"){matched=false;status("Stranger left");line("The stranger disconnected. Find someone new.");controls()}
+ if(m.type==="stopped"){matched=false;status("Online");controls()}
+ if(m.type==="chat")bubble(m.text,false);
+ if(m.type==="typing"&&m.value){status("Stranger is typing…");clearTimeout(typingTimer);typingTimer=setTimeout(()=>status("Connected to a stranger"),1400)}
+ };
+}
+function send(type,data={}){if(socket&&socket.readyState===1)socket.send(JSON.stringify({type,...data}))}
+$("find").onclick=()=>{clearChat();matched=false;send("find");controls()};
+$("skip").onclick=()=>{clearChat();matched=false;send("skip");controls()};
+$("stop").onclick=()=>{send("stop");matched=false;line("Chat ended.");controls()};
+function submit(){const input=$("message"),text=input.value.trim();if(!text||!matched)return; bubble(text,true);send("chat",{text});input.value="";send("typing",{value:false})}
+$("send").onclick=submit;$("message").addEventListener("keydown",e=>{if(e.key==="Enter")submit()});
+$("message").addEventListener("input",()=>send("typing",{value:!!$("message").value}));
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
+connect();
+</script></body></html>
